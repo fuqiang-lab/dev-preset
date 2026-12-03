@@ -2,7 +2,7 @@
 
 DeepSeek Harness (DSH) 的 Agent 预设 bundle：**「编程开发模式」**（preset id `dev`）。
 
-在内置 `minimal` 精简组合的基础上追加 `str_replace_editor` 编辑工具，并把 persona 换成一组「先给结论、再列步骤」的输出规范。
+在内置 `minimal` 精简组合的基础上追加 `str_replace_editor` 编辑工具与随包提供的 `skills/` 技能目录，并把 persona 换成一组「先给结论、再列步骤」的输出规范。
 
 ## 预设概览
 
@@ -24,6 +24,8 @@ DeepSeek Harness (DSH) 的 Agent 预设 bundle：**「编程开发模式」**（
 | `compaction` | group | `isolate: { compaction: true }`，内含 `compaction-basic` 与 `/compact` 命令 |
 | `persistent-shell` | group | `isolate: { terminals: true }`，持久 shell，跨命令保留状态 |
 | `tool-str-replace-editor` | `@deepseek-ai/dsh-tool-str-replace-editor` | 追加项：Claude Code 风格编辑器，落盘走 Host `ctx.fs` |
+| `skills` | `@deepseek-ai/dsh-skill-filesystem` | 追加项：扫描本包 `skills/` 目录，注册到本预设的 skill 层 |
+| `tool-skill` | `@deepseek-ai/dsh-tool-skill` | 追加项：技能目录与 `skill` 加载工具 |
 
 ### 平台分流
 
@@ -38,19 +40,33 @@ DeepSeek Harness (DSH) 的 Agent 预设 bundle：**「编程开发模式」**（
 
 ## 与内置 `minimal` 的差异
 
-内置声明位于 `@deepseek-ai/dsh-web-app` 的 `presets/minimal.patch.yml`，本 bundle **不修改**它，而是用 `insert` 插入一条独立声明，与 `minimal` 并列供会话选择。相对 `minimal` 只有两处改动：
+内置声明位于 `@deepseek-ai/dsh-web-app` 的 `presets/minimal.patch.yml`，本 bundle **不修改**它，而是用 `insert` 插入一条独立声明，与 `minimal` 并列供会话选择。相对 `minimal` 有三处改动：
 
 1. `persona.prefix` 换成「先给结论、再列步骤、结尾给一个两分钟内可执行的动作」的规范。
 2. 追加 `tool-str-replace-editor`。
+3. 追加 `skills` 与 `tool-skill`，让使用本预设的会话拿到 `skills/` 里的技能。
 
 其余条目（`tool-fs`、`compaction`、`persistent-shell` 及其全部参数）与 `minimal` 逐字一致。
 
 ## 工具面
 
-- 可用：持久 shell（bash 或 pwsh）、`str_replace_editor`、`read_image`。
+- 可用：持久 shell（bash 或 pwsh）、`str_replace_editor`、`read_image`、`skill`。
 - 不可用：`read`、`write`、`edit`、`glob`、`grep`。
 
-探索和验证走 shell，改文件走 `str_replace_editor`。如果你想要常规的读写工具，直接用内置 `standard` 或 `minimal` 更合适。
+探索和验证走 shell，改文件走 `str_replace_editor`，技能按需用 `skill` 加载。如果你想要常规的读写工具，直接用内置 `standard` 或 `minimal` 更合适。
+
+## 随包技能
+
+`skills/` 是随本包发布的技能目录，通过预设内的 `skills` 行（`@deepseek-ai/dsh-skill-filesystem`）注册到**本预设自己的 skill 层**，因此只有选择「编程开发模式」的会话能看到它们；同一份 dsh 里的其他预设不受影响。
+
+| 技能 | 用途 |
+| --- | --- |
+| `dsh-code-review` | 审查 deepseek-harness 仓库的 PR：先对齐 AGENTS.md、ADR 与质量门禁，再按正确性、生命周期、安全读 diff |
+| `dsh-find-simplifications` | 找有证据支撑的简化点（死代码、重复、过度维护的基础设施），给出提案或小范围清理 |
+| `dsh-pre-push-checks` | 推送前选择覆盖本次改动的最小测试与检查集，而不是反射式跑全量 |
+| `dsh-prose-standard` | 按 deepseek-harness 的文档与注释规范写作、审查、删减散文 |
+
+技能目录按 `<name>/SKILL.md` 组织，`references/` 里的资料由 `skill` 工具按需加载。技能根目录由预设里的 `!!js` 表达式从 profile 的 `node_modules` 里解析出本包位置（与内置 `standard` 预设同一写法），所以换机器、换安装方式都不需要改路径。
 
 ## 安装
 
@@ -88,7 +104,8 @@ DeepSeek Harness (DSH) 的 Agent 预设 bundle：**「编程开发模式」**（
 ```
 .
 ├── package.json        # 包清单；dsh.bundle.patch 指向下方文件
-├── cordis.patch.yml    # 唯一有实际内容的文件：预设声明
+├── cordis.patch.yml    # 预设声明：minimal 组合 + 编辑器 + 随包技能
+├── skills/             # 随包技能：<name>/SKILL.md（可选 references/）
 ├── README.md           # 本文件
 └── .gitattributes      # 固定 LF，避免 YAML 被转成 CRLF
 ```
@@ -99,5 +116,6 @@ DeepSeek Harness (DSH) 的 Agent 预设 bundle：**「编程开发模式」**（
 
 - 改 `persona.prefix` 是调整行为最低风险的方式，不会动工具集合。
 - 想加工具就往 `plugins` 列表里追加条目；插件名必须能在 dsh 安装或 profile 里解析到，否则激活失败。
+- 加/改技能只需在 `skills/<name>/SKILL.md` 里写 YAML frontmatter（`name`、`description`），不需要改 `cordis.patch.yml`；新增目录后新建会话即可看到。
 - 想整体替换内置预设（而不是并列新增），把 `- insert:` 换成按行 id 覆盖，例如 `- id: preset-minimal`，并且必须重述完整的 `config`——覆盖会整段替换，不会合并。
 - 改完要重装 bundle 并新建会话才能看到效果。

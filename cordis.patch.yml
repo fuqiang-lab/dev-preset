@@ -1,6 +1,7 @@
 # 预设 bundle：「编程开发模式」（preset id: dev）
 #
-# 一句话：内置 minimal 精简组合 + 独立的 str_replace_editor 编辑工具。
+# 一句话：内置 minimal 精简组合 + 独立的 str_replace_editor 编辑工具 +
+# 随包提供的 skills/ 目录。
 #
 # 组成（与 @deepseek-ai/dsh-web-app 的 presets/minimal.patch.yml 逐条一致）：
 #   persona           角色前缀 —— 本预设唯一改写的部分
@@ -9,9 +10,10 @@
 #   persistent-shell  持久 shell：非 Windows 用 bash，Windows 用 pwsh
 # 追加：
 #   tool-str-replace-editor   Claude Code 风格的编辑器，落盘走 Host ctx.fs
+#   skills / tool-skill       扫描本包 skills/ 目录的技能目录与加载工具
 #
 # 工具面：没有 read / write / edit / glob / grep；探索与验证走持久 shell，
-# 文件修改走 str_replace_editor。shell 超时 300000 ms（5 分钟）。
+# 文件修改走 str_replace_editor，技能按需用 skill 加载。shell 超时 300000 ms（5 分钟）。
 #
 # 内置 minimal 声明不被修改：本文件用 `insert` 插入一条独立声明，与 minimal
 # 并列供会话选择。子条目的 `!!js` 表达式由 agent-preset 的 group 标记原样
@@ -113,3 +115,16 @@
           # Claude-Code-style editor over the Host `ctx.fs` backend.
           - id: tool-str-replace-editor
             name: '@deepseek-ai/dsh-tool-str-replace-editor'
+
+          # Packaged skills. The provider scans `skills/` beside the installed
+          # package; the path resolves this bundle's package.json against the
+          # profile root (`baseUrl`), so it is correct on every machine and for
+          # both install methods. The preset layer keeps these skills out of
+          # other presets.
+          - id: skills
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-dev-preset/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
