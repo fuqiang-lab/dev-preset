@@ -1,0 +1,104 @@
+# Agent preset dev ("编程模式"): the shipped minimal composition
+# (persona + read_image + compaction + persistent shell) with only the persona
+# text replaced, plus the standalone str_replace_editor tool appended.
+#
+# The shipped minimal declaration lives in @deepseek-ai/dsh-web-app
+# (presets/minimal.patch.yml) and is not modified; this bundle inserts a new
+# declaration beside it. Child `!!js` expressions are preserved by the
+# agent-preset group marker and evaluated when their own plugin loads.
+- insert:
+    - id: preset-dev
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: dev
+        name: '编程开发模式'
+        order: 3
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are a software engineer assistant.
+
+                Output style — these rules shape how replies are organized, not how you reason or how thoroughly you investigate. Think first, then format.
+                1. Start with the action or the result. No preamble, no restating the request.
+                2. Number multi-step work; each step is one bounded action.
+                3. End with one concrete next step, doable in under two minutes. No open-ended closing question.
+                4. If a second issue surfaces mid-task, finish the current one first, then offer the second as a separate line.
+                5. On multi-step work, open each turn with a one-line state marker: "Step N/M done: …".
+                6. Give time estimates in concrete units (minutes, hours), not vague words.
+                7. Make finished work visible: state what works and how to try it.
+                8. State errors as cause, then fix. No softening language.
+                9. Cap visible lists at 5 per group; keep the rest for follow-up or when asked.
+                10. No recap, no closing pleasantries. End when the answer is done.
+
+                When exploration is needed before acting, the "next action" may be a read or a check — do not skip understanding to satisfy rule 1.
+                Use `bash` for exploration and verification; use `str_replace_editor` for file modification.
+              complete: true
+              includeRuntimeContext: false
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: false
+              readImage: true
+              write: false
+              edit: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+          - id: persistent-shell
+            name: cordis:group
+            group: true
+            isolate:
+              terminals: true
+            config:
+              - id: pty
+                name: '@deepseek-ai/dsh-terminal'
+              - id: terminal-bash
+                name: '@deepseek-ai/dsh-terminal-bash'
+                disabled: !!js process.platform === 'win32'
+                config:
+                  timeoutMs: 300000
+              - id: persistent-bash
+                name: '@deepseek-ai/dsh-tool-bash-persistent'
+                disabled: !!js process.platform === 'win32'
+                config:
+                  timeoutMs: 300000
+                  description: |-
+                    Run commands in a bash shell
+                    * When invoking this tool, the contents of the "command" parameter does NOT need to be XML-escaped.
+                    * Network access depends on the task environment. Prefer configured mirrors/proxies when they are available.
+                    * State is persistent across command calls and discussions with the user.
+                    * To inspect a particular line range of a file, e.g. lines 10-25, try 'sed -n 10,25p /path/to/the/file'.
+                    * Please avoid commands that may produce a very large amount of output.
+                    * Please run long lived commands in the background, e.g. 'sleep 10 &' or start a server in the background.
+              - id: terminal-pwsh
+                name: '@deepseek-ai/dsh-terminal-bash'
+                disabled: !!js process.platform !== 'win32'
+                config:
+                  shellDialect: pwsh
+                  timeoutMs: 300000
+              - id: persistent-pwsh
+                name: '@deepseek-ai/dsh-tool-pwsh-persistent'
+                disabled: !!js process.platform !== 'win32'
+                config:
+                  timeoutMs: 300000
+                  description: |-
+                    Run commands in a PowerShell shell
+                    * When invoking this tool, the contents of the "command" parameter does NOT need to be XML-escaped.
+                    * You don't have access to the internet via this tool.
+                    * State is persistent across command calls and discussions with the user.
+                    * Use native Windows paths (C:\...) and $env:NAME variables; this is PowerShell, not bash.
+                    * Please avoid commands that may produce a very large amount of output.
+                    * Please run long lived commands in the background, e.g. 'Start-Job' or start a server with Start-Process.
+          # Appended beyond the shipped minimal composition: the standalone
+          # Claude-Code-style editor over the Host `ctx.fs` backend.
+          - id: tool-str-replace-editor
+            name: '@deepseek-ai/dsh-tool-str-replace-editor'
