@@ -1,17 +1,28 @@
-# Agent preset dev ("编程模式"): the shipped minimal composition
-# (persona + read_image + compaction + persistent shell) with only the persona
-# text replaced, plus the standalone str_replace_editor tool appended.
+# 预设 bundle：「编程开发模式」（preset id: dev）
 #
-# The shipped minimal declaration lives in @deepseek-ai/dsh-web-app
-# (presets/minimal.patch.yml) and is not modified; this bundle inserts a new
-# declaration beside it. Child `!!js` expressions are preserved by the
-# agent-preset group marker and evaluated when their own plugin loads.
+# 一句话：内置 minimal 精简组合 + 独立的 str_replace_editor 编辑工具。
+#
+# 组成（与 @deepseek-ai/dsh-web-app 的 presets/minimal.patch.yml 逐条一致）：
+#   persona           角色前缀 —— 本预设唯一改写的部分
+#   tool-fs           只开 read_image，不开 read / write / edit
+#   compaction        上下文压缩（compaction-basic）+ /compact 命令
+#   persistent-shell  持久 shell：非 Windows 用 bash，Windows 用 pwsh
+# 追加：
+#   tool-str-replace-editor   Claude Code 风格的编辑器，落盘走 Host ctx.fs
+#
+# 工具面：没有 read / write / edit / glob / grep；探索与验证走持久 shell，
+# 文件修改走 str_replace_editor。shell 超时 300000 ms（5 分钟）。
+#
+# 内置 minimal 声明不被修改：本文件用 `insert` 插入一条独立声明，与 minimal
+# 并列供会话选择。子条目的 `!!js` 表达式由 agent-preset 的 group 标记原样
+# 保留，在各插件自身加载时才求值——所以平台判断不在这里执行。
 - insert:
     - id: preset-dev
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: dev
         name: '编程开发模式'
+        description: '精简组合 + 编辑器：探索走持久 shell，改文件走 str_replace_editor'
         order: 3
         plugins:
           - id: persona
